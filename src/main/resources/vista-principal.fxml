@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="cl.cyberzone.vista.PrincipalController"
+            styleClass="root-pane">
+
+    <top>
+        <VBox spacing="10" styleClass="header-box">
+            <padding>
+                <Insets top="16" right="20" bottom="12" left="20"/>
+            </padding>
+            <Label text="CyberZone - Gestión de Sesiones" styleClass="titulo-app"/>
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <TextField fx:id="txtBuscar"
+                           promptText="Buscar por código, RUT o nombre de cliente..."
+                           onAction="#onBuscar"
+                           HBox.hgrow="ALWAYS"/>
+                <Button text="Buscar" onAction="#onBuscar" styleClass="btn-secundario"/>
+                <Button text="Actualizar" onAction="#onActualizar" styleClass="btn-secundario"/>
+            </HBox>
+            <Label fx:id="lblResumen" text="Total sesiones: 0  |  Total recaudación: $0" styleClass="texto-resumen"/>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox spacing="10">
+            <padding>
+                <Insets top="8" right="20" bottom="12" left="20"/>
+            </padding>
+            <TableView fx:id="tablaSesiones" VBox.vgrow="ALWAYS">
+                <columns>
+                    <TableColumn fx:id="colCodigo" text="Código" prefWidth="105"/>
+                    <TableColumn fx:id="colCliente" text="Cliente" prefWidth="240"/>
+                    <TableColumn fx:id="colTipo" text="Tipo" prefWidth="115"/>
+                    <TableColumn fx:id="colPuesto" text="Puesto" prefWidth="80"/>
+                    <TableColumn fx:id="colHoras" text="Horas" prefWidth="75"/>
+                    <TableColumn fx:id="colEstado" text="Estado" prefWidth="115"/>
+                    <TableColumn fx:id="colCosto" text="Costo" prefWidth="110"/>
+                </columns>
+            </TableView>
+        </VBox>
+    </center>
+
+    <bottom>
+        <HBox spacing="10" alignment="CENTER_LEFT" styleClass="footer-box">
+            <padding>
+                <Insets top="10" right="20" bottom="16" left="20"/>
+            </padding>
+            <Button text="Nueva Sesión" onAction="#onNuevaSesion" styleClass="btn-primario"/>
+            <Button text="Editar" onAction="#onEditarSesion" styleClass="btn-secundario"/>
+            <Button text="Avanzar Estado" onAction="#onAvanzarEstado" styleClass="btn-secundario"/>
+            <Button text="Puntos Cliente" onAction="#onVerPuntosCliente" styleClass="btn-secundario"/>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Eliminar" onAction="#onEliminarSesion" styleClass="btn-peligro"/>
+        </HBox>
+    </bottom>
+
+</BorderPane>
