@@ -1,5 +1,7 @@
 package cl.cyberzone.vista;
 
+import cl.cyberzone.excepciones.DatoInvalidoException;
+import cl.cyberzone.excepciones.PersistenciaException;
 import cl.cyberzone.modelo.Sesion;
 import cl.cyberzone.persistencia.SesionRepository;
 import javafx.beans.property.SimpleStringProperty;
@@ -19,6 +21,8 @@ import javafx.stage.Modality;
 import javafx.stage.Stage;
 
 import java.io.IOException;
+import java.net.URL;
+import java.util.List;
 import java.util.Optional;
 
 public class PrincipalController {
@@ -72,6 +76,10 @@ public class PrincipalController {
         colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado().getTexto()));
         colCosto.setCellValueFactory(c -> new SimpleStringProperty("$" + c.getValue().calcularCosto()));
         tablaSesiones.setItems(datosTabla);
+
+        if (txtBuscar != null) {
+            txtBuscar.textProperty().addListener((obs, oldV, newV) -> onBuscar());
+        }
     }
 
     @FXML
@@ -79,8 +87,14 @@ public class PrincipalController {
         if (repository == null) {
             return;
         }
-        datosTabla.setAll(repository.buscar(txtBuscar.getText()));
-        actualizarResumen();
+        String filtro = txtBuscar != null ? txtBuscar.getText() : "";
+        if (filtro == null || filtro.isBlank()) {
+            cargarSesiones();
+            return;
+        }
+        List<Sesion> filtradas = repository.buscar(filtro);
+        datosTabla.setAll(filtradas);
+        actualizarResumenFiltrado();
     }
 
     @FXML
@@ -107,9 +121,11 @@ public class PrincipalController {
         }
         try {
             repository.avanzarEstado(seleccionada);
-            cargarSesiones();
-        } catch (Exception e) {
-            mostrarAlerta("No se pudo avanzar", e.getMessage());
+            refrescarRespetandoFiltro();
+        } catch (DatoInvalidoException e) {
+            mostrarAlerta("Operación no válida", e.getMessage());
+        } catch (PersistenciaException e) {
+            mostrarAlerta("Error de persistencia", e.getMessage());
         }
     }
 
@@ -143,38 +159,53 @@ public class PrincipalController {
         if (respuesta.isPresent() && respuesta.get() == ButtonType.OK) {
             try {
                 repository.eliminarSesion(seleccionada.getCodigo());
-                cargarSesiones();
-            } catch (Exception e) {
-                mostrarAlerta("Error al eliminar", e.getMessage());
+                refrescarRespetandoFiltro();
+            } catch (DatoInvalidoException e) {
+                mostrarAlerta("No se pudo eliminar", e.getMessage());
+            } catch (PersistenciaException e) {
+                mostrarAlerta("Error de persistencia", e.getMessage());
             }
         }
     }
 
     @FXML
     private void onActualizar() {
-        txtBuscar.clear();
+        if (txtBuscar != null) {
+            txtBuscar.clear();
+        }
         if (repository == null) {
             return;
         }
         try {
             repository.cargarDatos();
             cargarSesiones();
-        } catch (Exception e) {
+        } catch (PersistenciaException e) {
             mostrarAlerta("Error al actualizar", e.getMessage());
         }
     }
 
-    private void cargarSesiones() {
-        if (repository == null) {
-            return;
+    private void refrescarRespetandoFiltro() {
+        String filtro = txtBuscar != null ? txtBuscar.getText() : "";
+        if (filtro != null && !filtro.isBlank()) {
+            onBuscar();
+        } else {
+            cargarSesiones();
         }
-        datosTabla.setAll(repository.listarSesiones());
-        actualizarResumen();
     }
 
-    private void actualizarResumen() {
-        if (repository != null && lblResumen != null) {
-            lblResumen.setText("Total sesiones: " + datosTabla.size() + "  |  Total recaudación: $" + repository.totalCostos());
+    private void cargarSesiones() {
+        if (repository == null || lblResumen == null) {
+            return;
+        }
+        List<Sesion> todas = repository.listarSesiones();
+        datosTabla.setAll(todas);
+        lblResumen.setText("Total sesiones: " + todas.size() + "  |  Total recaudación: $" + repository.totalCostos());
+    }
+
+    private void actualizarResumenFiltrado() {
+        if (lblResumen != null) {
+            int subtotal = datosTabla.stream().mapToInt(Sesion::calcularCosto).sum();
+            lblResumen.setText("Sesiones filtradas: " + datosTabla.size() + "  |  Subtotal recaudación: $" + subtotal);
         }
     }
 
@@ -190,12 +221,16 @@ public class PrincipalController {
             modal.initModality(Modality.APPLICATION_MODAL);
             modal.setTitle(sesionEditar == null ? "Nueva Sesión" : "Editar Sesión");
 
-            Scene scene = new Scene(root, 480, 540);
-            scene.getStylesheets().add(getClass().getResource("/cl/cyberzone/vista/estilos.css").toExternalForm());
+            Scene scene = new Scene(root, 500, 620);
+            URL cssUrl = getClass().getResource("/cl/cyberzone/vista/estilos.css");
+            if (cssUrl != null) {
+                scene.getStylesheets().add(cssUrl.toExternalForm());
+            }
             modal.setScene(scene);
+            modal.sizeToScene();
             modal.showAndWait();
 
-            cargarSesiones();
+            refrescarRespetandoFiltro();
         } catch (IOException e) {
             mostrarAlerta("Error de ventana", "No se pudo abrir el formulario de sesión: " + e.getMessage());
         }
