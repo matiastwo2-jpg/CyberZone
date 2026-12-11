@@ -1,5 +1,7 @@
 package cl.cyberzone.vista;
 
+import cl.cyberzone.excepciones.DatoInvalidoException;
+import cl.cyberzone.excepciones.PersistenciaException;
 import cl.cyberzone.modelo.Cliente;
 import cl.cyberzone.modelo.EstadoSesion;
 import cl.cyberzone.modelo.Sesion;
@@ -82,17 +84,20 @@ public class FormularioSesionController {
 
         if (sesion == null) {
             txtCodigo.setDisable(false);
+            cmbTipo.setDisable(false);
             txtCodigo.setText(repository.siguienteCodigo("GAM"));
             txtPuesto.setText("1");
             txtHoras.setText("1");
             txtPaginasBn.setText("0");
             txtPaginasColor.setText("0");
             txtControles.setText("1");
+            actualizarCamposTipo();
             return;
         }
 
         txtCodigo.setText(sesion.getCodigo());
         txtCodigo.setDisable(true);
+        cmbTipo.setDisable(true);
         txtPuesto.setText(String.valueOf(sesion.getNumeroPuesto()));
         txtHoras.setText(String.valueOf(sesion.getHoras()));
 
@@ -146,11 +151,29 @@ public class FormularioSesionController {
     private void onGuardar() {
         try {
             String codigo = txtCodigo.getText().trim().toUpperCase();
-            String rut = txtRutCliente.getText().trim();
+            String rut = txtRutCliente.getText().trim().toUpperCase();
             String tipo = cmbTipo.getValue();
+
+            if (rut.isEmpty()) {
+                mostrarAlerta("RUT obligatorio", "Debes ingresar el RUT del cliente.");
+                return;
+            }
+            if (codigo.isEmpty()) {
+                mostrarAlerta("Código obligatorio", "Debes ingresar el código de la sesión.");
+                return;
+            }
+            if (tipo == null || tipo.isBlank()) {
+                mostrarAlerta("Tipo obligatorio", "Debes seleccionar un tipo de sesión.");
+                return;
+            }
+
             int puesto = Integer.parseInt(txtPuesto.getText().trim());
             int horas = Integer.parseInt(txtHoras.getText().trim());
+            int bn = "OFICINA".equals(tipo) ? Integer.parseInt(txtPaginasBn.getText().trim()) : 0;
+            int color = "OFICINA".equals(tipo) ? Integer.parseInt(txtPaginasColor.getText().trim()) : 0;
+            int controles = "CONSOLA".equals(tipo) ? Integer.parseInt(txtControles.getText().trim()) : 0;
 
+            boolean clienteNuevo = false;
             Cliente cliente = repository.buscarCliente(rut);
             if (cliente == null) {
                 String nombre = txtNombreCliente.getText().trim();
@@ -162,7 +185,7 @@ public class FormularioSesionController {
                     return;
                 }
                 cliente = new Cliente(rut, nombre, telefono, correo);
-                repository.registrarCliente(cliente);
+                clienteNuevo = true;
             }
 
             LocalDate fecha = (sesionEdicion != null && sesionEdicion.getFecha() != null)
@@ -177,26 +200,37 @@ public class FormularioSesionController {
                 nuevaSesion = new SesionGamer(codigo, cliente, puesto, fecha, horas, estado,
                         cmbCalidad.getValue(), chkAudifonos.isSelected());
             } else if ("OFICINA".equals(tipo)) {
-                int bn = Integer.parseInt(txtPaginasBn.getText().trim());
-                int color = Integer.parseInt(txtPaginasColor.getText().trim());
                 nuevaSesion = new SesionOficina(codigo, cliente, puesto, fecha, horas, estado, bn, color);
             } else {
-                int controles = Integer.parseInt(txtControles.getText().trim());
                 nuevaSesion = new SesionConsola(codigo, cliente, puesto, fecha, horas, estado,
                         cmbConsola.getValue(), controles);
             }
 
-            if (sesionEdicion == null) {
-                repository.registrarSesion(nuevaSesion);
-            } else {
-                repository.actualizarSesion(nuevaSesion);
+            if (clienteNuevo) {
+                repository.registrarCliente(cliente);
+            }
+
+            try {
+                if (sesionEdicion == null) {
+                    repository.registrarSesion(nuevaSesion);
+                } else {
+                    repository.actualizarSesion(nuevaSesion);
+                }
+            } catch (DatoInvalidoException | PersistenciaException e) {
+                if (clienteNuevo) {
+                    // Evita dejar un cliente registrado sin sesión si falla el registro de la sesión
+                    repository.cargarDatos();
+                }
+                throw e;
             }
 
             cerrarVentana();
         } catch (NumberFormatException e) {
             mostrarAlerta("Número inválido", "Revisa que puesto, horas, páginas y controles sean números enteros.");
-        } catch (Exception e) {
-            mostrarAlerta("Error al guardar", e.getMessage());
+        } catch (DatoInvalidoException e) {
+            mostrarAlerta("Dato inválido", e.getMessage());
+        } catch (PersistenciaException e) {
+            mostrarAlerta("Error de persistencia", e.getMessage());
         }
     }
 

@@ -1,5 +1,6 @@
 package cl.cyberzone;
 
+import cl.cyberzone.excepciones.PersistenciaException;
 import cl.cyberzone.persistencia.ClienteDAO;
 import cl.cyberzone.persistencia.ClienteDAOMySQL;
 import cl.cyberzone.persistencia.SesionDAO;
@@ -13,6 +14,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.stage.Stage;
 
+import java.net.URL;
+
 public class App extends Application {
 
     @Override
@@ -23,7 +26,7 @@ public class App extends Application {
 
         try {
             repository.cargarDatos();
-        } catch (Exception e) {
+        } catch (PersistenciaException e) {
             Alert alerta = new Alert(Alert.AlertType.WARNING);
             alerta.setTitle("Aviso de conexión");
             alerta.setHeaderText("No se pudieron cargar datos iniciales desde MySQL");
@@ -38,7 +41,10 @@ public class App extends Application {
         controller.setRepository(repository);
 
         Scene scene = new Scene(root, 1020, 620);
-        scene.getStylesheets().add(getClass().getResource("/cl/cyberzone/vista/estilos.css").toExternalForm());
+        URL cssUrl = getClass().getResource("/cl/cyberzone/vista/estilos.css");
+        if (cssUrl != null) {
+            scene.getStylesheets().add(cssUrl.toExternalForm());
+        }
 
         stage.setTitle("CyberZone - Gestión de Sesiones");
         stage.setScene(scene);
