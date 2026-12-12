@@ -4,6 +4,7 @@ import cl.cyberzone.excepciones.DatoInvalidoException;
 import cl.cyberzone.excepciones.PersistenciaException;
 import cl.cyberzone.modelo.Acumulable;
 import cl.cyberzone.modelo.Cliente;
+import cl.cyberzone.modelo.EstadoSesion;
 import cl.cyberzone.modelo.Sesion;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -93,8 +94,14 @@ public class SesionRepository {
 
     /** Avanza la sesion al siguiente estado y lo guarda en la base de datos. */
     public void avanzarEstado(Sesion sesion) throws DatoInvalidoException, PersistenciaException {
+        EstadoSesion estadoAnterior = sesion.getEstado();
         sesion.avanzarEstado();
-        sesionDAO.actualizar(sesion);
+        try {
+            sesionDAO.actualizar(sesion);
+        } catch (PersistenciaException e) {
+            sesion.setEstado(estadoAnterior);
+            throw e;
+        }
     }
 
     public Sesion buscarSesion(String codigo) {
